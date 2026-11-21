@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Complaints near me &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<h2 class="reveal">Complaints near me</h2>
+<p class="muted reveal">See open complaints close to where you are. Your browser will ask for location permission. Your location is not stored.</p>
+
+<div class="panel form reveal">
+  <div class="row between">
+    <label for="radius">Distance
+      <select id="radius">
+        <option value="500">500 m</option>
+        <option value="1000" selected>1 km</option>
+        <option value="2000">2 km</option>
+        <option value="5000">5 km</option>
+      </select>
+    </label>
+    <button class="btn" id="locate" type="button">Use my location</button>
+  </div>
+  <p id="near-status" class="small muted" role="status" aria-live="polite"></p>
+</div>
+<div id="near-results" class="stack"></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var btn = document.getElementById('locate');
+  var out = document.getElementById('near-results');
+  var st = document.getElementById('near-status');
+  var sel = document.getElementById('radius');
+  var last = null;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function load(lat, lng) {
+    last = { lat: lat, lng: lng };
+    st.textContent = 'Searching...';
+    fetch('/api/nearby?lat=' + lat + '&lng=' + lng + '&radius=' + sel.value)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var items = d.items || [];
+        st.textContent = items.length ? items.length + ' open complaint(s) nearby.' : 'No open complaints within this distance.';
+        out.innerHTML = items.map(function (c, i) {
+          return '<a class="panel nearby-item" style="animation-delay:' + (i * 60) + 'ms" href="' + esc(c.url) + '">' +
+            '<div class="row between"><b>' + esc(c.code) + ' &middot; ' + esc(c.title) + '</b><span class="pill">' + Math.round(c.distance_m) + ' m</span></div>' +
+            '<div class="small muted">' + esc(c.category) + ' &middot; ' + esc(c.status) + ' &middot; ' + esc(c.location) + '</div></a>';
+        }).join('');
+      })
+      .catch(function () { st.textContent = 'Could not load nearby complaints. Check your connection.'; });
+  }
+  btn.addEventListener('click', function () {
+    if (!navigator.geolocation) { st.textContent = 'Location is not available in this browser.'; return; }
+    st.textContent = 'Getting your location...';
+    navigator.geolocation.getCurrentPosition(
+      function (p) { load(p.coords.latitude.toFixed(6), p.coords.longitude.toFixed(6)); },
+      function () { st.textContent = 'Location permission was not given.'; },
+      { enableHighAccuracy: true, timeout: 15000 });
+  });
+  sel.addEventListener('change', function () { if (last) load(last.lat, last.lng); });
+})();
+</script>
+{% endblock %}

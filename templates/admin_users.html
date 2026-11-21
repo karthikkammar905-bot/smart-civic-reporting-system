@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Users &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<h2>Manage users</h2>
+
+<form method="post" action="{{ url_for('admin_user_new') }}" class="panel form reveal">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h3>Create an officer or administrator</h3>
+  <div class="cols">
+    <label for="n-name">Name<input id="n-name" name="name" required></label>
+    <label for="n-email">Email<input id="n-email" name="email" type="email" required></label>
+    <label for="n-pass">Password<input id="n-pass" name="password" type="password" minlength="6" required></label>
+    <label for="n-role">Role<select id="n-role" name="role"><option value="officer">Officer</option><option value="admin">Administrator</option></select></label>
+    <label for="n-dept">Department (officers)<select id="n-dept" name="department">{% for d in DEPARTMENTS %}<option>{{ d }}</option>{% endfor %}</select></label>
+  </div>
+  <div><button class="btn" type="submit">Create account</button></div>
+</form>
+
+<div class="scroll reveal"><table style="min-width: 900px">
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Department</th><th>Filed</th><th>Assigned</th><th>Active</th><th></th></tr></thead>
+  <tbody>
+    {% for u in users %}
+    <tr>
+      <td><b>{{ u.name }}</b>{% if u.id == user.id %} <span class="pill ai">you</span>{% endif %}<br><span class="muted small">{{ u.phone or '' }}</span></td>
+      <td>{{ u.email }}</td>
+      <td><select name="role" form="uf{{ u.id }}" aria-label="Role for {{ u.name }}">{% for r in ['citizen', 'officer', 'admin'] %}<option {{ 'selected' if u.role == r }}>{{ r }}</option>{% endfor %}</select></td>
+      <td><select name="department" form="uf{{ u.id }}" aria-label="Department for {{ u.name }}"><option value="">-</option>{% for d in DEPARTMENTS %}<option {{ 'selected' if u.department == d }}>{{ d }}</option>{% endfor %}</select></td>
+      <td>{{ u.filed }}</td><td>{{ u.assigned }}</td>
+      <td><label class="check"><input type="checkbox" name="is_active" value="1" form="uf{{ u.id }}" {{ 'checked' if u.is_active }}> active</label></td>
+      <td>
+        <form id="uf{{ u.id }}" method="post" action="{{ url_for('admin_user_update', uid=u.id) }}"></form>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" form="uf{{ u.id }}">
+        <button class="btn sm" type="submit" form="uf{{ u.id }}">Save</button>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+<p class="small muted">Deactivated users can no longer log in. Citizens created automatically by SMS are not listed.</p>
+{% endblock %}

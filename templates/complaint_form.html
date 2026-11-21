@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Report an Issue") }} &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="report-grid">
+  <form id="report-form" method="post" enctype="multipart/form-data" class="panel form reveal">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2>{{ _("Submit a complaint") }}</h2>
+
+    <label for="title">{{ _("Title") }}
+      <input id="title" name="title" maxlength="120" required value="{{ form.get('title', '') }}" placeholder="e.g. Large pothole near the bus stand">
+    </label>
+
+    <label for="category">{{ _("Category") }}
+      <select id="category" name="category">
+        <option value="auto">{{ _("Auto-detect with AI") }}</option>
+        {% for c in CATEGORIES %}<option value="{{ c }}" {{ 'selected' if form.get('category') == c }}>{{ _(c) }}</option>{% endfor %}
+      </select>
+    </label>
+
+    <div class="stack" style="gap:8px">
+      <label for="description">{{ _("Description") }}
+        <textarea id="description" name="description" rows="5" maxlength="2000" required placeholder="What is the problem, how long has it been there, who is affected?">{{ form.get('description', '') }}</textarea>
+      </label>
+      <div class="row">
+        <button type="button" id="mic-btn" class="btn alt sm mic">&#127897; {{ _("Speak") }}</button>
+        <select id="mic-lang" class="grow" style="max-width:190px" aria-label="Voice language">
+          <option value="en-IN" {{ 'selected' if lang == 'en' }}>English (India)</option>
+          <option value="kn-IN" {{ 'selected' if lang == 'kn' }}>ಕನ್ನಡ (Kannada)</option>
+        </select>
+        <span id="mic-msg" class="small muted" role="status"></span>
+      </div>
+    </div>
+
+    <div class="cols">
+      <label for="location">{{ _("Location or landmark") }}
+        <input id="location" name="location" maxlength="200" required value="{{ form.get('location', '') }}" placeholder="e.g. Hanagal Road, near bus stand">
+      </label>
+      <label for="district">{{ _("District") }}
+        <select id="district" name="district">
+          <option value="">{{ _("Select district") }}</option>
+          {% for d in DISTRICTS %}<option {{ 'selected' if form.get('district') == d }}>{{ d }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <input type="hidden" id="latitude" name="latitude" value="{{ form.get('latitude', '') }}">
+    <input type="hidden" id="longitude" name="longitude" value="{{ form.get('longitude', '') }}">
+    <div class="row">
+      <button type="button" id="gps-btn" class="btn alt sm">&#128205; {{ _("Use my current location") }}</button>
+      <span id="geo-msg" class="small muted" role="status"></span>
+    </div>
+    <div class="small muted">{{ _("Or tap the map to mark the place") }}</div>
+    <div id="mini-map"></div>
+
+    <label for="image">{{ _("Photo evidence (optional)") }}
+      <input id="image" name="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+    </label>
+    <img id="preview" class="preview" alt="Photo preview" hidden>
+
+    <div class="row"><button class="btn" type="submit">{{ _("Submit complaint") }}</button></div>
+  </form>
+
+  <aside id="ai-panel" class="ai-panel reveal" aria-live="polite">
+    <div class="ai-head"><span class="ai-orb"></span>{{ _("AI assistant") }}</div>
+    <div id="ai-body" class="ai-body stack" style="gap:12px"></div>
+  </aside>
+</div>
+
+<div class="modal-back" id="dup-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dup-title">
+    <h3 id="dup-title">{{ _("This looks like a duplicate") }}</h3>
+    <p id="dup-text" style="margin: 10px 0 14px"></p>
+    <form id="dup-support-form" method="post" action="#" class="stack" style="gap:10px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button id="dup-support-btn" class="btn" type="submit">{{ _("Support this complaint instead") }}</button>
+      <button id="dup-anyway" class="btn alt" type="button">{{ _("Submit anyway") }}</button>
+      <button id="dup-cancel" class="btn alt" type="button">{{ _("Cancel") }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/report.js') }}"></script>
+{% endblock %}

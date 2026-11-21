@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Analytics &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <div>
+    <h2>Analytics and reports</h2>
+    {% if user.role == 'officer' %}<p class="muted">Your department only: <b>{{ user.department }}</b></p>{% endif %}
+  </div>
+  <a class="btn alt sm" href="{{ url_for('export_csv') }}">&#8681; Export all as CSV</a>
+</div>
+
+<section class="stats reveal">
+  <div class="stat"><b data-count="{{ data.total }}">{{ data.total }}</b><span>Total complaints</span></div>
+  <div class="stat"><b data-count="{{ data.avg_rating or 0 }}" data-decimals="1">{{ data.avg_rating or '-' }}</b><span>Average rating (of 5)</span></div>
+  <div class="stat"><b data-count="{{ data.ai_agreement or 0 }}">{{ data.ai_agreement if data.ai_agreement is not none else '-' }}</b><span>% AI category accepted</span></div>
+  <div class="stat"><b data-count="{{ data.flagged }}">{{ data.flagged }}</b><span>Flagged by AI</span></div>
+  <div class="stat"><b data-count="{{ data.duplicates }}">{{ data.duplicates }}</b><span>Duplicates linked</span></div>
+</section>
+
+<section class="two">
+  <div class="panel reveal"><h3>By status</h3><div class="chart-box"><canvas id="ch-status"></canvas></div></div>
+  <div class="panel reveal"><h3>By priority</h3><div class="chart-box"><canvas id="ch-priority"></canvas></div></div>
+</section>
+<section class="panel reveal"><h3>Complaints over the last 14 days</h3><div class="chart-box"><canvas id="ch-trend"></canvas></div></section>
+<section class="two">
+  <div class="panel reveal"><h3>By category</h3><div class="chart-box"><canvas id="ch-category"></canvas></div></div>
+  <div class="panel reveal"><h3>Department-wise complaints</h3><div class="chart-box"><canvas id="ch-department"></canvas></div></div>
+</section>
+<section class="two">
+  <div class="panel reveal"><h3>Top districts</h3><div class="chart-box"><canvas id="ch-district"></canvas></div></div>
+  <div class="panel reveal"><h3>Average time to resolve</h3><div class="chart-box"><canvas id="ch-resolution"></canvas></div></div>
+</section>
+
+<section class="stack reveal">
+  <h3>Department-wise statistics</h3>
+  <div class="scroll"><table class="model-table">
+    <thead><tr><th>Department</th><th>Total</th><th>Open</th><th>Resolved</th><th>Avg. rating</th></tr></thead>
+    <tbody>
+      {% for d in data.dept_stats %}
+      <tr><td>{{ d.label }}</td><td>{{ d.total }}</td><td>{{ d.open }}</td><td>{{ d.resolved }}</td><td>{{ d.rating or '-' }}</td></tr>
+      {% else %}<tr><td colspan="5" class="muted">No data yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="two">
+  <div class="panel reveal">
+    <h3>Hotspots</h3>
+    <p class="muted small">Areas of about 500 m with three or more open complaints.</p>
+    {% for h in data.hotspots %}
+      <div class="bar-row" style="grid-template-columns: 1fr 30px"><span><b>{{ h.place }}</b> <span class="muted">&middot; mostly {{ h.top_category }} &middot;
+        {% for i in h.ids %}<a href="{{ url_for('view_complaint', cid=i) }}">{{ code(i) }}</a>{{ ', ' if not loop.last }}{% endfor %}</span></span><b>{{ h.count }}</b></div>
+    {% else %}<p class="muted small">No hotspots yet.</p>{% endfor %}
+  </div>
+  <div class="panel reveal">
+    <h3>Frequently affected places</h3>
+    <p class="muted small">Same place name reported more than once.</p>
+    {% for p in data.repeat_places %}
+      <div class="bar-row" style="grid-template-columns: 1fr 30px"><span>{{ p.label }}</span><b>{{ p.n }}</b></div>
+    {% else %}<p class="muted small">None right now.</p>{% endfor %}
+  </div>
+</section>
+
+<script type="application/json" id="analytics-data">{{ data|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

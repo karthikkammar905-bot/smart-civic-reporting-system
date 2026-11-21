@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}AI Lab &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <h2>AI Lab</h2>
+  <form method="post" action="{{ url_for('admin_ai_retrain') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn" type="submit">&#8635; Retrain with reviewed complaints</button>
+  </form>
+</div>
+<p class="muted">The AI is a small text-mining model written in pure Python (no external ML library). It runs on this server, so complaint text never leaves your system.</p>
+
+<section class="stats reveal">
+  <div class="stat"><b data-count="{{ info.seed }}">{{ info.seed }}</b><span>Built-in training examples</span></div>
+  <div class="stat"><b data-count="{{ info.learned }}">{{ info.learned }}</b><span>Learned from staff-reviewed complaints</span></div>
+  <div class="stat"><b data-count="{{ info.vocabulary }}">{{ info.vocabulary }}</b><span>Words and phrases known</span></div>
+  <div class="stat"><b data-count="{{ (report.accuracy * 100)|round|int }}">{{ (report.accuracy * 100)|round|int }}</b><span>% accuracy on {{ report.total }} unseen test sentences</span></div>
+</section>
+
+<section class="two">
+  <div class="panel reveal">
+    <h3>Try it</h3>
+    <form id="lab-form" class="stack" style="gap:10px">
+      <label for="lab-text">Complaint text (English or Kannada)
+        <textarea id="lab-text" rows="4" placeholder="Big pothole near Haveri bus stand, bikes are falling">Big pothole near Haveri bus stand, bikes are falling every day</textarea></label>
+      <div><button class="btn" type="submit">Analyse</button></div>
+    </form>
+    <div id="lab-out" class="stack" style="gap:10px; margin-top:14px"></div>
+  </div>
+  <div class="panel reveal">
+    <h3>Training data per category</h3>
+    {% set top = info.per_category.values()|max %}
+    {% for cat, n in info.per_category.items() %}
+      <div class="bar-row"><span>{{ cat }}</span><div class="bar"><i style="--w: {{ (n * 100 / top)|round|int }}%"></i></div><b>{{ n }}</b></div>
+    {% endfor %}
+    <h3 style="margin-top:18px">Held-out accuracy by category</h3>
+    {% for cat, r in report.per_class.items() %}
+      <div class="bar-row"><span>{{ cat }}</span><div class="bar"><i style="--w: {{ (r[0] * 100 / r[1])|round|int }}%"></i></div><b>{{ r[0] }}/{{ r[1] }}</b></div>
+    {% endfor %}
+    {% if report.wrong %}
+    <p class="small muted" style="margin-top:12px">Mistakes in the test set:</p>
+    <ul class="small muted">{% for text, want, got in report.wrong %}<li>"{{ text }}" &rarr; {{ got }} (expected {{ want }})</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel stack reveal">
+  <h3>How each AI feature works</h3>
+  <dl class="facts">
+    <dt>Category</dt><dd>Words are cleaned (lower case, stop words removed, endings trimmed), then a Naive Bayes classifier picks the most likely of 7 categories. Confidence below 35% falls back to "Other".</dd>
+    <dt>Priority</dt><dd>Naive Bayes plus safety rules: words like <i>accident, open manhole, live wire, school</i> always give High. Three or more affected citizens raise the priority.</dd>
+    <dt>Duplicates</dt><dd>TF-IDF cosine similarity of the text, combined with how close the two GPS points (or place names) are. 55% or more is "possible", 75% or more is "likely". A different category at the same spot is discounted.</dd>
+    <dt>Suspicious</dt><dd>Rule-based scoring: very short text, random characters, links, all capitals, no civic words, many complaints in minutes, or the same text again. A score of 50% or more flags it for an officer. It is never blocked automatically.</dd>
+    <dt>Language</dt><dd>Kannada script is detected automatically. The model has Kannada and Kannada-in-English-letters examples, but a small set, so accuracy is lower than for English.</dd>
+    <dt>Learning</dt><dd>When an officer saves a complaint, its category is marked as reviewed. "Retrain" adds all reviewed complaints to the built-in examples, so the AI improves with use.</dd>
+  </dl>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var csrf = document.querySelector('meta[name="csrf-token"]').content;
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  document.getElementById('lab-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = document.getElementById('lab-text').value;
+    fetch('/api/ai/analyze', { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+      body: JSON.stringify({ title: '', description: text }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d.empty) return;
+        var c = d.category, p = d.priority, s = d.suspicion;
+        document.getElementById('lab-out').innerHTML =
+          '<div><span class="muted small">Category</span><br><b>' + esc(c.category) + '</b> (' + Math.round(c.confidence * 100) + '% sure' + (c.uncertain ? ', uncertain' : '') + ')</div>' +
+          '<div class="small muted">Runners-up: ' + c.top.slice(1).map(function (t) { return esc(t.category) + ' ' + Math.round(t.p * 100) + '%'; }).join(', ') + '</div>' +
+          '<div class="small muted">Key words: ' + (c.keywords.map(esc).join(', ') || 'none') + '</div>' +
+          '<div><span class="muted small">Priority</span><br><span class="pill ' + p.priority.toLowerCase() + '">' + p.priority + '</span> <span class="small muted">' + (p.matched.length ? 'rule words: ' + p.matched.map(esc).join(', ') : 'from the model') + '</span></div>' +
+          '<div><span class="muted small">Routed to</span><br><b>' + esc(c.department) + '</b></div>' +
+          '<div><span class="muted small">Language</span><br>' + (d.language === 'kn' ? 'Kannada' : 'English') + '</div>' +
+          '<div><span class="muted small">Suspicion score</span><br>' + Math.round(s.score * 100) + '% ' + s.flags.map(function (f) { return '<span class="pill flag">' + esc(f.label) + '</span>'; }).join(' ') + '</div>';
+      });
+  });
+})();
+</script>
+{% endblock %}

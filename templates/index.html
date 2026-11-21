@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, plate with context %}
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>{{ _("Report it. Track it. See it fixed.") }}</h1>
+    <p class="lead">{{ _("Damaged roads, garbage, streetlights, water supply and drainage problems across Karnataka. Report them online and follow every complaint with its ID.") }}</p>
+    <div class="row">
+      {% if user and user.role != 'citizen' %}
+        <a class="btn signal" href="{{ url_for('admin_panel') }}">{{ _("Dashboard") }}</a>
+      {% else %}
+        <a class="btn signal" href="{{ url_for('new_complaint') }}">{{ _("Report an Issue") }}</a>
+      {% endif %}
+      <a class="btn alt" href="{{ url_for('track') }}">{{ _("Track a Complaint") }}</a>
+    </div>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <span class="ring"></span><span class="ring"></span><span class="ring"></span>
+    <svg class="pin" viewBox="0 0 24 24" fill="#F5C400" stroke="#1B1600" stroke-width="1.6" stroke-linejoin="round"><path d="M12 22s-7.5-6.6-7.5-12A7.5 7.5 0 0 1 19.5 10C19.5 15.4 12 22 12 22z"/><circle cx="12" cy="10" r="2.7" fill="#1B1600"/></svg>
+    <div class="chip-card a"><i style="background:#d9a400"></i> CMP-101 &middot; {{ _("Road Damage") }}</div>
+    <div class="chip-card b"><i style="background:#0b6bcb"></i> {{ _("In Progress") }} &middot; {{ _("Garbage") }}</div>
+    <div class="chip-card c"><i style="background:#1b9b4a"></i> {{ _("Resolved") }} &middot; {{ _("Streetlight") }}</div>
+  </div>
+</section>
+
+<section class="stats reveal">
+  <div class="stat"><b data-count="{{ stats.total }}">{{ stats.total }}</b><span>{{ _("Total complaints") }}</span></div>
+  <div class="stat"><b data-count="{{ stats.pending }}">{{ stats.pending }}</b><span>{{ _("Pending or verified") }}</span></div>
+  <div class="stat"><b data-count="{{ stats.progress }}">{{ stats.progress }}</b><span>{{ _("In progress") }}</span></div>
+  <div class="stat"><b data-count="{{ stats.resolved }}">{{ stats.resolved }}</b><span>{{ _("Resolved") }}</span></div>
+</section>
+
+<section class="stack reveal">
+  <h2>{{ _("How it works") }}</h2>
+  <div class="how">
+    <div><h3>{{ _("Describe the problem") }}</h3><p class="muted">{{ _("Type, speak or send an SMS, with a photo and your location.") }}</p></div>
+    <div><h3>{{ _("AI checks it") }}</h3><p class="muted">{{ _("Finds the category, priority and any duplicate complaint.") }}</p></div>
+    <div><h3>{{ _("Sent to the right department") }}</h3><p class="muted">{{ _("Officers verify, act and update the status.") }}</p></div>
+    <div><h3>{{ _("You get updates") }}</h3><p class="muted">{{ _("Notifications at every step, then rate the result.") }}</p></div>
+  </div>
+</section>
+
+<section class="stack reveal">
+  <h2>{{ _("Recent complaints") }}</h2>
+  {% if recent %}
+  <div class="scroll"><table>
+    <thead><tr><th>ID</th><th>{{ _("Title") }}</th><th>{{ _("Category") }}</th><th>{{ _("Location") }}</th><th>{{ _("Status") }}</th></tr></thead>
+    <tbody>
+      {% for r in recent %}
+      <tr>
+        <td><a class="plate" href="{{ url_for('track', id=r.id) }}">{{ code(r.id) }}</a></td>
+        <td>{{ r.title }}</td><td>{{ _(r.category) }}</td><td>{{ r.location }}</td><td>{{ pill(r.status) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="muted">{{ _("No complaints yet.") }}</p>
+  {% endif %}
+</section>
+{% endblock %}

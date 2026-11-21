@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Notifications") }} &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <h2>{{ _("Notifications") }}</h2>
+  {% if unread %}
+  <form method="post" action="{{ url_for('notifications_read') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn alt sm" type="submit">{{ _("Mark all as read") }}</button>
+  </form>
+  {% endif %}
+</div>
+{% if items %}
+<ul class="notes reveal">
+  {% for n in items %}
+  <li class="{{ 'unread' if not n.is_read }}">
+    {% if n.complaint_id %}
+      <a href="{{ url_for('view_complaint', cid=n.complaint_id) if user.role != 'citizen' else url_for('track', id=n.complaint_id) }}">{{ n.message }}</a>
+    {% else %}<span class="grow">{{ n.message }}</span>{% endif %}
+    <span class="muted small">{{ n.created_at }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">{{ _("No notifications yet.") }}</p>
+{% endif %}
+{% endblock %}

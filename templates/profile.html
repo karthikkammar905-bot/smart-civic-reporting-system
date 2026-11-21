@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}My profile &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<h2 class="reveal">My profile</h2>
+
+<div class="profile-wrap">
+  <aside class="id-card reveal">
+    <div class="id-shine" aria-hidden="true"></div>
+    <div class="avatar">{{ initials }}</div>
+    <h3 class="id-name">{{ user.name }}</h3>
+    <span class="chip">{{ type_label }}{% if user.department %} &middot; {{ user.department }}{% endif %}</span>
+    <ul class="id-list">
+      <li><span>Email</span><b>{{ user.email }}</b></li>
+      <li><span>Mobile</span><b>{{ user.phone or 'Not added yet' }}</b></li>
+      <li><span>Member since</span><b>{{ (user.created_at or '')[:10] or '-' }}</b></li>
+    </ul>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn id-logout" type="submit">Log out</button>
+    </form>
+  </aside>
+
+  <div class="stack">
+    <section class="stats reveal">
+      <div class="stat"><b data-count="{{ stats.total or 0 }}">{{ stats.total or 0 }}</b><span>{{ stats_label }}</span></div>
+      <div class="stat"><b data-count="{{ stats.open_n or 0 }}">{{ stats.open_n or 0 }}</b><span>Still open</span></div>
+      <div class="stat"><b data-count="{{ stats.done or 0 }}">{{ stats.done or 0 }}</b><span>Resolved</span></div>
+    </section>
+
+    <div class="row between reveal">
+      <span class="muted small">Keep a copy of all your complaints.</span>
+      <a class="btn alt sm" href="{{ url_for('profile_export') }}">&#8681; Download my complaints (CSV)</a>
+    </div>
+
+    <form method="post" action="{{ url_for('profile_details') }}" class="panel form reveal">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h3>Personal details</h3>
+      <div class="cols">
+        <label for="p-name">Full name<input id="p-name" name="name" value="{{ user.name }}" maxlength="80" required autocomplete="name"></label>
+        <label for="p-phone">Mobile number<input id="p-phone" name="phone" type="tel" value="{{ user.phone or '' }}" placeholder="+919800000001" autocomplete="tel"></label>
+      </div>
+      <p class="muted small">Your email is <b>{{ user.email }}</b>. To change it, ask the administrator, so that it stays linked to your account.</p>
+      <div><button class="btn" type="submit">Save details</button></div>
+    </form>
+
+    <form method="post" action="{{ url_for('profile_password') }}" class="panel form reveal">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h3>Change password</h3>
+      <div class="cols">
+        <label for="p-cur">Current password<input id="p-cur" name="current" type="password" required autocomplete="current-password"></label>
+        <label for="p-new">New password (6+ characters)<input id="p-new" name="password" type="password" minlength="6" required autocomplete="new-password"></label>
+        <label for="p-conf">Confirm new password<input id="p-conf" name="confirm" type="password" minlength="6" required autocomplete="new-password"></label>
+      </div>
+      <div><button class="btn alt" type="submit">Change password</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

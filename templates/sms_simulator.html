@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{{ _("SMS Reporting") }} &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<div class="two" style="align-items:start">
+  <section class="stack reveal">
+    <h2>{{ _("Report by SMS") }}</h2>
+    <p class="muted">Citizens without internet can report with a normal text message. This page simulates the phone and the SMS gateway so you can demonstrate the whole flow.</p>
+    <div class="panel stack">
+      <h3>Commands</h3>
+      <dl class="facts">
+        <dt><code>REPORT</code></dt><dd><code>REPORT &lt;problem&gt; @ &lt;place&gt;</code><br><span class="muted small">Files a complaint. The AI finds the category and priority.</span></dd>
+        <dt><code>STATUS</code></dt><dd><code>STATUS 101</code><br><span class="muted small">Replies with the current status.</span></dd>
+        <dt><code>HELP</code></dt><dd class="muted small">Shows the commands.</dd>
+      </dl>
+      <div class="row">
+        <span class="small muted">Try:</span>
+        <button type="button" class="btn alt sm sample" data-text="REPORT Garbage not collected for a week, bins overflowing @ Hanagal Road, Haveri">Garbage</button>
+        <button type="button" class="btn alt sm sample" data-text="REPORT Open manhole near the school gate, children may fall @ Station Road, Hubballi">Manhole</button>
+        <button type="button" class="btn alt sm sample" data-text="ಬೀದಿ ದೀಪ ಉರಿಯುತ್ತಿಲ್ಲ, ರಾತ್ರಿ ಕತ್ತಲೆ @ ಹಾವೇರಿ">ಕನ್ನಡ</button>
+      </div>
+    </div>
+    <p class="small muted">Real gateway: point a Twilio-style webhook (fields <code>From</code> and <code>Body</code>) to <code>/api/sms/incoming</code>. Status updates are sent back as SMS to citizens who saved a phone number; here they appear in the chat (simulated).</p>
+  </section>
+
+  <section class="phone reveal" aria-label="Phone simulator">
+    <div class="phone-top">&#9993; Messages &middot; <b>{{ phone or 'enter your number' }}</b></div>
+    <div class="chat" id="chat">
+      {% for m in messages %}
+        <div class="msg {{ m.direction }}">{{ m.body }}<time>{{ m.created_at }}</time></div>
+      {% else %}
+        <p class="muted small" style="text-align:center; margin: auto">{{ 'Send a message to start.' if phone else 'Type a phone number below, then send a message.' }}</p>
+      {% endfor %}
+    </div>
+    <form class="sms-form" method="post" action="{{ url_for('sms_simulator') }}" style="flex-wrap:wrap">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input name="phone" value="{{ phone }}" placeholder="{{ _('Your phone number') }}" aria-label="{{ _('Your phone number') }}" required inputmode="tel" style="flex: 1 1 100%">
+      <input id="sms-body" name="body" placeholder="{{ _('Type an SMS') }}" aria-label="{{ _('Type an SMS') }}" required maxlength="500" style="flex: 1 1 60%">
+      <button class="btn" type="submit">{{ _("Send") }}</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var chat = document.getElementById('chat');
+  chat.scrollTop = chat.scrollHeight;
+  [].slice.call(document.querySelectorAll('.sample')).forEach(function (b) {
+    b.addEventListener('click', function () { var i = document.getElementById('sms-body'); i.value = b.getAttribute('data-text'); i.focus(); });
+  });
+})();
+</script>
+{% endblock %}

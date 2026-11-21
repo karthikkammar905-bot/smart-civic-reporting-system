@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}{{ _("Smart Civic Reporting System") }}{% endblock %}</title>
+  <script>
+    document.documentElement.classList.add('js');
+    try { var t = localStorage.getItem('civic-theme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+  </script>
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <meta name="theme-color" content="#0b3358">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body {% block bodyattrs %}{% endblock %}>
+{% set ep = request.endpoint %}
+<a class="skip" href="#main">{{ _("Skip to content") }}</a>
+<header class="topbar" id="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-mark" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#1B1600" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
+      {{ _("Smart Civic Reporting") }}
+    </a>
+    <button class="icon-btn menu-btn" id="menu-toggle" aria-label="Menu" aria-expanded="false" aria-controls="topbar">&#9776;</button>
+    <nav class="navlinks" aria-label="Main">
+      <a href="{{ url_for('index') }}" {% if ep == 'index' %}aria-current="page"{% endif %}>{{ _("Home") }}</a>
+      {% if user and user.role in ('officer', 'admin') %}
+        <a href="{{ url_for('admin_panel') }}" {% if ep in ('admin_panel',) %}aria-current="page"{% endif %}>{{ _("Dashboard") }}</a>
+        <a href="{{ url_for('admin_analytics') }}" {% if ep == 'admin_analytics' %}aria-current="page"{% endif %}>Analytics</a>
+        {% if user.role == 'admin' %}
+          <a href="{{ url_for('admin_users') }}" {% if ep == 'admin_users' %}aria-current="page"{% endif %}>Users</a>
+          <a href="{{ url_for('admin_ai') }}" {% if ep == 'admin_ai' %}aria-current="page"{% endif %}>AI Lab</a>
+        {% endif %}
+      {% elif user %}
+        <a href="{{ url_for('dashboard') }}" {% if ep == 'dashboard' %}aria-current="page"{% endif %}>{{ _("My Complaints") }}</a>
+        <a href="{{ url_for('new_complaint') }}" {% if ep == 'new_complaint' %}aria-current="page"{% endif %}>{{ _("Report Issue") }}</a>
+      {% endif %}
+      <a href="{{ url_for('track') }}" {% if ep == 'track' %}aria-current="page"{% endif %}>{{ _("Track Complaint") }}</a>
+      <a href="{{ url_for('near_me') }}" {% if ep == 'near_me' %}aria-current="page"{% endif %}>Near me</a>
+      <a href="{{ url_for('issue_map') }}" {% if ep == 'issue_map' %}aria-current="page"{% endif %}>{{ _("Issue Map") }}</a>
+      {% if sms_enabled %}<a href="{{ url_for('sms_simulator') }}" {% if ep == 'sms_simulator' %}aria-current="page"{% endif %}>{{ _("SMS Reporting") }}</a>{% endif %}
+    </nav>
+    <div class="tools">
+      {% if lang == 'en' %}
+        <a class="icon-btn" href="{{ url_for('set_language', lang='kn') }}" title="{{ _('Language') }}" lang="kn">ಕನ್ನಡ</a>
+      {% else %}
+        <a class="icon-btn" href="{{ url_for('set_language', lang='en') }}" title="{{ _('Language') }}">English</a>
+      {% endif %}
+      <button class="icon-btn" id="theme-toggle" type="button" title="{{ _('Theme') }}" aria-label="{{ _('Theme') }}">&#9680;</button>
+      {% if user %}
+        <a class="icon-btn" id="bell" href="{{ url_for('notifications') }}" title="{{ _('Notifications') }}" aria-label="{{ _('Notifications') }}">&#128276;{% if unread %}<span class="badge-dot">{{ unread }}</span>{% endif %}</a>
+        <a class="icon-btn" href="{{ url_for('profile') }}" {% if ep == 'profile' %}aria-current="page"{% endif %}>{{ _("Profile") }}</a>
+        <form class="logout-form" method="post" action="{{ url_for('logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="icon-btn" type="submit">{{ _("Logout") }} ({{ user.name.split(' ')[0] }})</button>
+        </form>
+      {% else %}
+        <a class="icon-btn" href="{{ url_for('login') }}">{{ _("Login") }}</a>
+        <a class="icon-btn" href="{{ url_for('register') }}" style="background: var(--signal); color: var(--on-signal); border-color: var(--signal)">{{ _("Register") }}</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+<div class="toasts" aria-live="polite">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="flash {{ cat }}" role="status"><span>{{ _(msg) }}</span><button type="button" aria-label="Close">&times;</button></div>
+    {% endfor %}
+  {% endwith %}
+</div>
+
+<main id="main" class="wrap">
+  {% block content %}{% endblock %}
+</main>
+<footer class="foot">
+  <span>{{ _("Smart Civic Reporting System") }} &middot; {{ _("Dept of CSE, GEC Haveri 2026-27") }}</span>
+  <span>Flask &middot; SQLite &middot; Leaflet &middot; Chart.js</span>
+</footer>
+
+<script>
+window.I18N = {{ {
+  'names': NAMES,
+  'hint': _("Start typing and the AI will suggest the category, priority and any similar complaint."),
+  'detectedCategory': _("Detected category"), 'detectedPriority': _("Detected priority"),
+  'sentTo': _("Will be sent to"), 'similar': _("Similar complaints already reported"),
+  'support': _("Support this complaint instead"), 'match': _("match"), 'notSure': _("not sure"),
+  'keywords': _("Key words"), 'because': _("Because"), 'offline': _("The AI assistant is not reachable right now."),
+  'noGps': _("GPS is not available in this browser."), 'locating': _("Locating..."), 'located': _("Location saved"),
+  'gpsFailed': _("Could not get your location. Allow location access or tap the map."),
+  'noVoice': _("Voice input is not supported in this browser. Use Chrome or Edge."),
+  'speak': _("Speak"), 'stop': _("Stop"), 'listening': _("Listening..."), 'voiceError': _("Voice input stopped. Check the microphone permission."),
+  'open': _("Open complaint"), 'hotspot': _("Hotspot"), 'openComplaints': _("open complaints")
+}|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Login") }} &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<form method="post" class="panel form narrow reveal">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>{{ _("Login") }}</h2>
+  <label for="email">{{ _("Email") }}<input id="email" name="email" type="email" required autocomplete="username" autofocus></label>
+  <label for="password">{{ _("Password") }}<input id="password" name="password" type="password" required autocomplete="current-password"></label>
+  <div class="row between">
+    <label class="check"><input type="checkbox" name="remember" value="1" checked> {{ _("Remember me") }}</label>
+    <a class="small" href="{{ url_for('forgot_password') }}">Forgot password?</a>
+  </div>
+  <button class="btn" type="submit">{{ _("Login") }}</button>
+  <p class="muted">{{ _("New here?") }} <a href="{{ url_for('register') }}">{{ _("Create an account") }}</a></p>
+  <p class="muted small">Officers and administrators log in here too. First-run admin: admin@civic.local (password set in README).</p>
+</form>
+{% endblock %}

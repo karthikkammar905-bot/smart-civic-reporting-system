@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, prio, plate with context %}
+{% block title %}{{ _("Complaint submitted") }} &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block bodyattrs %}data-confetti{% endblock %}
+{% block content %}
+<div class="panel stack form narrow" style="align-items:center; text-align:center">
+  <h2>&#10003; {{ _("Complaint submitted") }}</h2>
+  <p class="muted">{{ _("Your complaint ID is") }}</p>
+  {{ plate(c.id, true) }}
+  <p class="muted">{{ _("Save this ID. Anyone can use it on the Track Complaint page.") }}</p>
+  <div class="row" style="justify-content:center">{{ pill(c.status) }}{{ prio(c.priority) }}<span class="pill ai">AI &middot; {{ _(c.category) }}</span></div>
+  <p class="muted">{{ _("Assigned to") }}: <b>{{ _(c.department) }}</b>{% if c.officer_name %} &middot; {{ c.officer_name }}{% endif %}</p>
+  {% if c.duplicate_of %}
+    <div class="dup likely" style="text-align:left">A very similar complaint is already open: <a href="{{ url_for('track', id=c.duplicate_of) }}">{{ code(c.duplicate_of) }}</a>. Officers may merge them so you still get its updates.</div>
+  {% endif %}
+  {% if c.suspicion_score >= 0.5 %}
+    <div class="dup" style="text-align:left">This complaint was flagged for a manual check ({{ c.suspicion_flags }}). An officer will review it.</div>
+  {% endif %}
+  <div class="row" style="justify-content:center">
+    <a class="btn" href="{{ url_for('view_complaint', cid=c.id) }}">{{ _("View complaint") }}</a>
+    <a class="btn alt" href="{{ url_for('dashboard') }}">{{ _("My Complaints") }}</a>
+  </div>
+</div>
+{% endblock %}

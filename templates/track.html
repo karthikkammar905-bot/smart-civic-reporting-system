@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, prio, plate, stepper, timeline with context %}
+{% block title %}{{ _("Track Complaint") }} &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<form method="get" class="panel form narrow reveal">
+  <h2>{{ _("Track a Complaint") }}</h2>
+  <label for="id">{{ _("Complaint ID") }}<input id="id" name="id" value="{{ q }}" placeholder="CMP-101" required autofocus></label>
+  <button class="btn" type="submit">{{ _("Track") }}</button>
+</form>
+
+{% if c %}
+<section class="panel stack reveal">
+  <div class="row between">{{ plate(c.id, true) }}<div class="row">{{ pill(c.status) }}{{ prio(c.priority) }}</div></div>
+  <h2>{{ c.title }}</h2>
+  {{ stepper(c) }}
+  <dl class="facts">
+    <dt>{{ _("Category") }}</dt><dd>{{ _(c.category) }}</dd>
+    <dt>{{ _("Location") }}</dt><dd>{{ c.location }}{% if c.district %}, {{ c.district }}{% endif %}</dd>
+    <dt>{{ _("Department") }}</dt><dd>{{ _(c.department) if c.department else _("Not assigned yet") }}</dd>
+    <dt>{{ _("Citizens affected") }}</dt><dd>{{ c.support_count + 1 }}</dd>
+    <dt>{{ _("Submitted") }}</dt><dd>{{ c.created_at }}</dd>
+    <dt>{{ _("Last updated") }}</dt><dd>{{ c.updated_at }}</dd>
+    <dt>{{ _("Officer remark") }}</dt><dd>{{ c.admin_remark or _("None yet") }}</dd>
+  </dl>
+  {% if c.duplicate_of %}
+    <p class="muted">This complaint was merged with <a href="{{ url_for('track', id=c.duplicate_of) }}">{{ code(c.duplicate_of) }}</a>.</p>
+  {% endif %}
+  {% if user and user.role == 'citizen' and c.user_id != user.id and c.status in ('Pending', 'Verified', 'In Progress') %}
+    {% if supported %}
+      <p class="pill resolved" style="align-self:flex-start">{{ _("You supported this complaint.") }}</p>
+    {% else %}
+      <form method="post" action="{{ url_for('support', cid=c.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn alt" type="submit">&#128077; {{ _("I am affected too") }}</button>
+      </form>
+    {% endif %}
+  {% endif %}
+  <h3>{{ _("History") }}</h3>
+  {{ timeline(log) }}
+  <p class="small muted">This public page never shows who reported the complaint.</p>
+</section>
+{% endif %}
+{% endblock %}

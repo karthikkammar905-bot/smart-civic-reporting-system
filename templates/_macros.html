@@ -1,0 +1,40 @@
+{# Shared building blocks. Import with:  {% from "_macros.html" import pill, prio, plate, stepper, timeline with context %} #}
+
+{% macro pill(status) -%}
+<span class="pill {{ status|lower|replace(' ', '') }}">{{ _(status) }}</span>
+{%- endmacro %}
+
+{% macro prio(p) -%}
+<span class="pill {{ p|lower }}">{{ _(p) }} {{ _('priority') }}</span>
+{%- endmacro %}
+
+{% macro plate(id, big=false) -%}
+<span class="plate{{ ' big' if big }}">{{ code(id) }}</span>
+{%- endmacro %}
+
+{% macro stepper(c) %}
+{% if c.status == 'Rejected' %}
+<div class="banner">{{ _('Rejected') }}{% if c.admin_remark %}: {{ c.admin_remark }}{% endif %}</div>
+{% else %}
+{% set cur = FLOW.index(c.status) %}
+<ol class="stepper" aria-label="{{ _('Status') }}">
+  {% for s in FLOW %}
+  <li class="{{ 'done' if loop.index0 < cur else ('now' if loop.index0 == cur else '') }}" style="--i: {{ loop.index0 }}">
+    <span class="dot">{{ '&#10003;'|safe if (loop.index0 < cur or (loop.index0 == cur and s == 'Resolved')) else loop.index }}</span>{{ _(s) }}
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+{% endmacro %}
+
+{% macro timeline(log) %}
+<ul class="timeline">
+  {% for l in log %}
+  <li><b>{{ _(l.status) }}</b> <span class="muted small">{{ l.changed_at }}</span>{% if l.note %}<br>{{ l.note }}{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}

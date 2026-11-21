@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Issue Map") }} &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">{% endblock %}
+{% block content %}
+<div class="row between">
+  <h2>{{ _("Complaints on the map") }}</h2>
+  <span class="muted small"><b id="map-count">0</b> {{ _("Complaints on the map")|lower }}</span>
+</div>
+<div class="panel row" style="gap:18px">
+  <div class="legend">
+    <label class="check"><input type="checkbox" data-status="Pending" checked><i style="background:#d9a400"></i>{{ _("Pending") }}</label>
+    <label class="check"><input type="checkbox" data-status="Verified" checked><i style="background:#7b4fd1"></i>{{ _("Verified") }}</label>
+    <label class="check"><input type="checkbox" data-status="In Progress" checked><i style="background:#0b6bcb"></i>{{ _("In Progress") }}</label>
+    <label class="check"><input type="checkbox" data-status="Resolved" checked><i style="background:#1b9b4a"></i>{{ _("Resolved") }}</label>
+  </div>
+  <select id="map-cat" style="max-width:220px" aria-label="{{ _('Category') }}">
+    <option value="">{{ _("Category") }}: all</option>
+    {% for c in CATEGORIES %}<option value="{{ c }}">{{ _(c) }}</option>{% endfor %}
+  </select>
+  <label class="check"><input type="checkbox" id="map-hot" checked>{{ _("Show hotspots") }}</label>
+</div>
+<div id="map" class="reveal"></div>
+<p class="small muted">Hotspots are areas (about 500 m wide) with three or more open complaints, found automatically from the GPS locations.</p>
+{% endblock %}
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/map.js') }}"></script>
+{% endblock %}

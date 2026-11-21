@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, prio with context %}
+{% block title %}{{ _("My Complaints") }} &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <h2>{{ _("My Complaints") }}</h2>
+  <a class="btn" href="{{ url_for('new_complaint') }}">+ {{ _("New complaint") }}</a>
+</div>
+
+{% if complaints %}
+<div class="scroll reveal"><table>
+  <thead><tr><th>ID</th><th>{{ _("Title") }}</th><th>{{ _("Category") }}</th><th>{{ _("Priority") }}</th><th>{{ _("Status") }}</th><th>{{ _("Submitted") }}</th><th></th></tr></thead>
+  <tbody>
+    {% for c in complaints %}
+    <tr>
+      <td><a class="plate" href="{{ url_for('view_complaint', cid=c.id) }}">{{ code(c.id) }}</a></td>
+      <td>{{ c.title }}{% if c.source == 'sms' %} <span class="pill sms">SMS</span>{% endif %}</td>
+      <td>{{ _(c.category) }}</td>
+      <td><span class="pill {{ c.priority|lower }}">{{ _(c.priority) }}</span></td>
+      <td>{{ pill(c.status) }}</td>
+      <td>{{ c.created_at }}</td>
+      <td>
+        <a href="{{ url_for('view_complaint', cid=c.id) }}">{{ _("View complaint") }}</a>
+        {% if c.status == 'Resolved' and not c.feedback_rating %}<br><b class="small">{{ _("Give feedback") }}</b>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<div class="panel stack reveal" style="align-items:flex-start">
+  <p class="muted">{{ _("No complaints yet.") }}</p>
+  <a class="btn" href="{{ url_for('new_complaint') }}">{{ _("Report an Issue") }}</a>
+</div>
+{% endif %}
+{% endblock %}

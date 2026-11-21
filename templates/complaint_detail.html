@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, prio, plate, stepper, timeline with context %}
+{% block title %}{{ code(c.id) }} &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<div><a href="{{ url_for('admin_panel' if staff else 'dashboard') }}">&larr; {{ _("Back") }}</a></div>
+
+<div class="{{ 'report-grid' if staff else '' }}">
+<div class="stack">
+  <section class="panel stack reveal">
+    <div class="row between">{{ plate(c.id, true) }}<div class="row">
+      {{ pill(c.status) }}{{ prio(c.priority) }}
+      {% if c.source == 'sms' %}<span class="pill sms">SMS</span>{% endif %}
+      {% if staff and c.suspicion_score >= 0.5 %}<span class="pill flag">Needs review</span>{% endif %}
+    </div></div>
+    <h2>{{ c.title }}</h2>
+    {{ stepper(c) }}
+    {% if c.image %}<img class="photo" src="{{ url_for('static', filename='uploads/' + c.image) }}" alt="Photo of the problem">{% endif %}
+    <p>{{ c.description }}</p>
+    <dl class="facts">
+      <dt>{{ _("Category") }}</dt>
+      <dd>{{ _(c.category) }}{% if staff and c.ai_category %} <span class="pill ai" title="What the AI predicted">AI: {{ c.ai_category }} {{ (c.ai_confidence * 100)|round|int }}%</span>{% endif %}</dd>
+      <dt>{{ _("Department") }}</dt><dd>{{ _(c.department) if c.department else _("Not assigned yet") }}{% if c.officer_name %} &middot; {{ c.officer_name }}{% endif %}</dd>
+      <dt>{{ _("Location") }}</dt>
+      <dd>{{ c.location }}{% if c.district %}, {{ c.district }}{% endif %}
+        {% if c.latitude is not none and c.longitude is not none %}
+          (<a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat={{ c.latitude }}&mlon={{ c.longitude }}#map=17/{{ c.latitude }}/{{ c.longitude }}">map</a>)
+        {% endif %}</dd>
+      {% if staff %}<dt>Reported by</dt><dd>{{ c.reporter }}</dd>{% endif %}
+      <dt>{{ _("Citizens affected") }}</dt><dd>{{ c.support_count + 1 }}</dd>
+      <dt>{{ _("Submitted") }}</dt><dd>{{ c.created_at }}</dd>
+      <dt>{{ _("Last updated") }}</dt><dd>{{ c.updated_at }}</dd>
+      <dt>{{ _("Officer remark") }}</dt><dd>{{ c.admin_remark or _("None yet") }}</dd>
+      {% if c.feedback_rating %}
+      <dt>{{ _("Citizen feedback") }}</dt>
+      <dd>{{ '&#9733;'|safe * c.feedback_rating }}{{ '&#9734;'|safe * (5 - c.feedback_rating) }}{% if c.feedback_text %}<br>{{ c.feedback_text }}{% endif %}</dd>
+      {% endif %}
+      {% if staff and c.suspicion_flags %}<dt>AI flags</dt><dd>{{ c.suspicion_flags }} (score {{ c.suspicion_score }})</dd>{% endif %}
+      {% if c.duplicate_of %}<dt>Duplicate of</dt><dd><a href="{{ url_for('view_complaint', cid=c.duplicate_of) if staff else url_for('track', id=c.duplicate_of) }}">{{ code(c.duplicate_of) }}</a></dd>{% endif %}
+    </dl>
+    <h3>{{ _("History") }}</h3>
+    {{ timeline(log) }}
+  </section>
+
+  <section class="panel stack reveal" id="messages">
+    <h3>Messages and updates</h3>
+    {% for m in comments %}
+      <div class="msg {{ 'mine' if m.user_id == user.id else '' }}">
+        <div class="small muted">{{ m.name }} &middot; {{ 'Officer' if m.role != 'citizen' else 'Citizen' }} &middot; {{ m.created_at }}</div>
+        <div>{{ m.body }}</div>
+      </div>
+    {% else %}<p class="muted small">No messages yet. Use this to add new information or ask a question.</p>{% endfor %}
+    {% if c.status != 'Rejected' %}
+    <form method="post" action="{{ url_for('add_comment', cid=c.id) }}" class="stack" style="gap:8px">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <textarea aria-label="Message" name="body" rows="2" maxlength="500" required placeholder="Write a message or new information..."></textarea>
+      <div><button class="btn sm" type="submit">Send</button></div>
+    </form>
+    {% endif %}
+  </section>
+
+  {% if not staff and c.status == 'Resolved' and not c.feedback_rating %}
+  <form method="post" action="{{ url_for('feedback', cid=c.id) }}" class="panel form reveal">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>{{ _("How did we do?") }}</h3>
+    <label for="rating">{{ _("Rating") }}
+      <select id="rating" name="rating" required>
+        <option value="">...</option>
+        <option value="5">5 - Excellent</option><option value="4">4 - Good</option>
+        <option value="3">3 - Average</option><option value="2">2 - Poor</option><option value="1">1 - Very poor</option>
+      </select>
+    </label>
+    <label for="feedback_text">{{ _("Comments (optional)") }}<textarea id="feedback_text" name="feedback_text" rows="3" maxlength="500"></textarea></label>
+    <button class="btn" type="submit">{{ _("Submit feedback") }}</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if staff %}
+<aside class="stack">
+  <form method="post" action="{{ url_for('update_complaint', cid=c.id) }}" class="panel form reveal">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>Manage complaint</h3>
+    <label for="m-status">Status
+      <select id="m-status" name="status">{% for s in STATUSES %}<option {{ 'selected' if s == c.status }}>{{ s }}</option>{% endfor %}</select>
+    </label>
+    <label for="m-priority">Priority
+      <select id="m-priority" name="priority">{% for p in PRIORITIES %}<option {{ 'selected' if p == c.priority }}>{{ p }}</option>{% endfor %}</select>
+    </label>
+    <label for="m-category">Category <span class="hint">Corrections teach the AI.</span>
+      <select id="m-category" name="category">{% for x in CATEGORIES %}<option {{ 'selected' if x == c.category }}>{{ x }}</option>{% endfor %}</select>
+    </label>
+    <label for="m-dept">Department
+      <select id="m-dept" name="department">{% for d in DEPARTMENTS %}<option {{ 'selected' if d == c.department }}>{{ d }}</option>{% endfor %}</select>
+    </label>
+    <label for="m-officer">Assigned officer
+      <select id="m-officer" name="assigned_to">
+        <option value="">Auto / none</option>
+        {% for o in officers %}<option value="{{ o.id }}" data-dept="{{ o.department }}" {{ 'selected' if o.id == c.assigned_to }}>{{ o.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label for="m-remark">Remark for the citizen<textarea id="m-remark" name="admin_remark" rows="3" maxlength="500">{{ c.admin_remark or '' }}</textarea></label>
+    <button class="btn" type="submit">Save changes</button>
+    <p class="hint">The citizen, supporters and merged reporters are notified (and get an SMS if they added a phone number).</p>
+  </form>
+
+  <section class="panel stack reveal">
+    <h3>AI duplicate check</h3>
+    {% if duplicates %}
+      {% for d in duplicates %}
+      <div class="dup {{ d.level }}">
+        <div><a href="{{ url_for('view_complaint', cid=d.id) }}"><b>{{ code(d.id) }}</b></a> &middot; {{ d.title }}<br>
+          <span class="small">{{ d.location }} &middot; {{ (d.score * 100)|round|int }}% match ({{ d.level }}){% if d.distance_m is not none %} &middot; {{ d.distance_m }} m apart{% endif %}</span></div>
+        {% if c.status not in ('Rejected', 'Resolved') %}
+        <form method="post" action="{{ url_for('merge_complaint', cid=c.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="target_id" value="{{ d.id }}">
+          <button class="btn sm" type="submit">Merge this into {{ code(d.id) }}</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% else %}<p class="muted small">No similar open complaints found.</p>{% endif %}
+    {% if merged %}
+      <p class="small muted">Merged into this complaint:
+        {% for m in merged %}<a href="{{ url_for('view_complaint', cid=m.id) }}">{{ code(m.id) }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>
+    {% endif %}
+  </section>
+</aside>
+{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+{% if staff %}
+<script>
+/* show only the officers that belong to the chosen department */
+(function () {
+  var dept = document.getElementById('m-dept'), off = document.getElementById('m-officer');
+  function filter() {
+    [].slice.call(off.options).forEach(function (o) {
+      var d = o.getAttribute('data-dept');
+      o.hidden = !!d && d !== dept.value;
+      if (o.hidden && o.selected) off.value = '';
+    });
+  }
+  dept.addEventListener('change', filter);
+  filter();
+})();
+</script>
+{% endif %}
+{% endblock %}

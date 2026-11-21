@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Register") }} &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<form method="post" class="panel form narrow reveal">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h2>{{ _("Create an account") }}</h2>
+  <label for="name">{{ _("Full name") }}<input id="name" name="name" required value="{{ form.get('name', '') }}" autocomplete="name"></label>
+  <label for="email">{{ _("Email") }}<input id="email" name="email" type="email" required value="{{ form.get('email', '') }}" autocomplete="email"></label>
+  <label for="phone">{{ _("Phone (optional)") }}<input id="phone" name="phone" type="tel" value="{{ form.get('phone', '') }}" autocomplete="tel" placeholder="+91 98xxxxxxxx">
+    <span class="hint">Used to send you SMS updates and to report by SMS.</span></label>
+  <label for="password">{{ _("Password") }}<input id="password" name="password" type="password" minlength="6" required autocomplete="new-password">
+    <span class="hint">At least 6 characters.</span></label>
+  <button class="btn" type="submit">{{ _("Create account") }}</button>
+  <p class="muted">{{ _("Already registered?") }} <a href="{{ url_for('login') }}">{{ _("Login") }}</a></p>
+</form>
+{% endblock %}

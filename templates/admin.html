@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, prio with context %}
+{% block title %}Dashboard &middot; {{ _("Smart Civic Reporting") }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <div>
+    <h2>{{ 'Admin' if user.role == 'admin' else 'Officer' }} dashboard</h2>
+    {% if user.role == 'officer' %}<p class="muted">Showing only your department: <b>{{ user.department }}</b></p>{% endif %}
+  </div>
+  <div class="row">
+    <a class="btn alt sm" href="{{ url_for('export_csv', **args) }}">&#8681; Export CSV</a>
+    <a class="btn sm" href="{{ url_for('admin_analytics') }}">View analytics</a>
+  </div>
+</div>
+
+{% set st = {} %}
+{% for r in summary.status %}{% if st.update({r.label: r.n}) %}{% endif %}{% endfor %}
+<section class="stats reveal">
+  <div class="stat"><b data-count="{{ summary.total }}">{{ summary.total }}</b><span>Total complaints</span></div>
+  <div class="stat"><b data-count="{{ st.get('Pending', 0) }}">{{ st.get('Pending', 0) }}</b><span>Pending</span></div>
+  <div class="stat"><b data-count="{{ st.get('In Progress', 0) + st.get('Verified', 0) }}">{{ st.get('In Progress', 0) + st.get('Verified', 0) }}</b><span>Verified / in progress</span></div>
+  <div class="stat"><b data-count="{{ st.get('Resolved', 0) }}">{{ st.get('Resolved', 0) }}</b><span>Resolved</span></div>
+  <div class="stat"><a href="{{ url_for('admin_panel', flagged=1) }}" style="text-decoration:none; color:inherit"><b data-count="{{ summary.flagged }}">{{ summary.flagged }}</b><span>Flagged by AI &rarr;</span></a></div>
+  <div class="stat"><b data-count="{{ summary.duplicates }}">{{ summary.duplicates }}</b><span>Duplicates linked</span></div>
+</section>
+
+{% if summary.hotspots or summary.repeat_places %}
+<section class="two reveal">
+  <div class="panel">
+    <h3>Hotspots</h3>
+    {% for h in summary.hotspots[:4] %}
+      <div class="bar-row" style="grid-template-columns: 1fr 30px"><span><b>{{ h.place }}</b> <span class="muted">&middot; mostly {{ h.top_category }}</span></span><b>{{ h.count }}</b></div>
+    {% else %}<p class="muted small">No hotspot yet (needs 3+ open complaints in one area).</p>{% endfor %}
+  </div>
+  <div class="panel">
+    <h3>Places reported more than once</h3>
+    {% for p in summary.repeat_places[:5] %}
+      <div class="bar-row" style="grid-template-columns: 1fr 30px"><span>{{ p.label }}</span><b>{{ p.n }}</b></div>
+    {% else %}<p class="muted small">None right now.</p>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<form method="get" class="panel filters reveal">
+  <label for="f-q">Search<input id="f-q" name="q" value="{{ args.get('q', '') }}" placeholder="CMP-101 or words"></label>
+  <label for="f-status">Status<select id="f-status" name="status"><option value="">All</option>{% for s in STATUSES %}<option {{ 'selected' if args.get('status') == s }}>{{ s }}</option>{% endfor %}</select></label>
+  <label for="f-priority">Priority<select id="f-priority" name="priority"><option value="">All</option>{% for p in PRIORITIES %}<option {{ 'selected' if args.get('priority') == p }}>{{ p }}</option>{% endfor %}</select></label>
+  <label for="f-category">Category<select id="f-category" name="category"><option value="">All</option>{% for c in CATEGORIES %}<option {{ 'selected' if args.get('category') == c }}>{{ c }}</option>{% endfor %}</select></label>
+  {% if user.role == 'admin' %}
+  <label for="f-dept">Department<select id="f-dept" name="department"><option value="">All</option>{% for d in DEPARTMENTS %}<option {{ 'selected' if args.get('department') == d }}>{{ d }}</option>{% endfor %}</select></label>
+  {% endif %}
+  <label for="f-district">District<select id="f-district" name="district"><option value="">All</option>{% for d in DISTRICTS %}<option {{ 'selected' if args.get('district') == d }}>{{ d }}</option>{% endfor %}</select></label>
+  <label for="f-source">Source<select id="f-source" name="source"><option value="">All</option><option value="web" {{ 'selected' if args.get('source') == 'web' }}>Web</option><option value="sms" {{ 'selected' if args.get('source') == 'sms' }}>SMS</option></select></label>
+  <label class="check"><input type="checkbox" name="flagged" value="1" {{ 'checked' if args.get('flagged') == '1' }}>Flagged only</label>
+  <div class="row"><button class="btn" type="submit">Filter</button><a class="btn alt" href="{{ url_for('admin_panel') }}">Reset</a></div>
+</form>
+
+<p class="muted small">{{ total }} complaint{{ '' if total == 1 else 's' }}. Open complaints come first, highest priority on top.</p>
+<div class="scroll reveal"><table style="min-width: 920px">
+  <thead><tr><th>ID</th><th>Title</th><th>Category</th><th>Department</th><th>Reporter</th><th>Priority</th><th>Status</th><th>Affected</th><th>Date</th><th></th></tr></thead>
+  <tbody>
+    {% for c in complaints %}
+    <tr>
+      <td><a class="plate" href="{{ url_for('view_complaint', cid=c.id) }}">{{ code(c.id) }}</a></td>
+      <td>{{ c.title }}
+        {% if c.suspicion_score >= 0.5 and c.status not in ('Rejected', 'Resolved') %}<span class="pill flag" title="{{ c.suspicion_flags }}">flagged</span>{% endif %}
+        {% if c.duplicate_of %}<span class="pill ai" title="Duplicate of {{ code(c.duplicate_of) }}">dup {{ code(c.duplicate_of) }}</span>{% endif %}
+        {% if c.source == 'sms' %}<span class="pill sms">SMS</span>{% endif %}</td>
+      <td>{{ c.category }}</td><td>{{ c.department }}</td><td>{{ c.reporter }}</td>
+      <td><span class="pill {{ c.priority|lower }}">{{ c.priority }}</span></td>
+      <td>{{ pill(c.status) }}</td>
+      <td>{{ c.support_count + 1 }}</td>
+      <td class="small">{{ c.created_at }}</td>
+      <td><a href="{{ url_for('view_complaint', cid=c.id) }}">Open</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="10" class="muted">No complaints match these filters.</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if page > 1 %}<a href="{{ url_for('admin_panel', page=page - 1, **args) }}">&larr; Prev</a>{% endif %}
+  {% for p in range(1, pages + 1) %}
+    {% if p == page %}<span class="cur">{{ p }}</span>
+    {% elif p == 1 or p == pages or (p - page)|abs <= 2 %}<a href="{{ url_for('admin_panel', page=p, **args) }}">{{ p }}</a>
+    {% elif (p - page)|abs == 3 %}<span>&hellip;</span>{% endif %}
+  {% endfor %}
+  {% if page < pages %}<a href="{{ url_for('admin_panel', page=page + 1, **args) }}">Next &rarr;</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
