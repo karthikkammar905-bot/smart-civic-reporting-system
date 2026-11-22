@@ -12,6 +12,7 @@ import os
 import re
 import secrets
 import sqlite3
+import urllib.request
 import time
 import uuid
 from functools import wraps
@@ -74,6 +75,24 @@ def sniff_image(head):
             or (head[:4] == b"RIFF" and head[8:12] == b"WEBP"))
 
 
+MIME_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
+
+
+def upload_photo(name, data, ext):
+    """Store a photo in Supabase Storage and return its public address (None if the upload fails)."""
+    url = f"{config.SUPABASE_URL}/storage/v1/object/{config.SUPABASE_BUCKET}/{name}"
+    req = urllib.request.Request(url, data=data, method="POST", headers={
+        "Authorization": f"Bearer {config.SUPABASE_KEY}", "apikey": config.SUPABASE_KEY,
+        "Content-Type": MIME_TYPES.get(ext, "application/octet-stream")})
+    try:
+        with urllib.request.urlopen(req, timeout=30):
+            pass
+    except Exception:
+        app.logger.exception("Photo upload to Supabase failed")
+        return None
+    return f"{config.SUPABASE_URL}/storage/v1/object/public/{config.SUPABASE_BUCKET}/{name}"
+
+
 def save_image(file):
     """Store an uploaded photo under a random name after checking extension AND file header."""
     if not file or not file.filename or "." not in file.filename:
@@ -86,7 +105,11 @@ def save_image(file):
     if not sniff_image(head):
         return None
     name = secure_filename(f"{uuid.uuid4().hex}.{ext}")
-    file.save(os.path.join(config.UPLOAD_DIR, name))
+    data = file.stream.read()
+    if config.SUPABASE_URL and config.SUPABASE_KEY:
+        return upload_photo(name, data, ext)  # Render: photos go to Supabase Storage
+    with open(os.path.join(config.UPLOAD_DIR, name), "wb") as fh:
+        fh.write(data)
     return name
 
 
@@ -306,7 +329,7 @@ def register():
                 "INSERT INTO users (name, email, phone, password_hash, created_at) VALUES (?,?,?,?,?)",
                 (name, email, phone or None, generate_password_hash(password), services.now_str()))
             dbm.get_db().commit()
-        except sqlite3.IntegrityError:
+        except dbm.IntegrityError:
             flash("Email already registered.", "danger")
             return render_template("register.html", form=request.form)
         flash("Registration successful. Please log in.", "success")
@@ -695,7 +718,7 @@ def support(cid):
     try:
         db.execute("INSERT INTO supporters (complaint_id, user_id, created_at) VALUES (?,?,?)",
                    (cid, g.user["id"], services.now_str()))
-    except sqlite3.IntegrityError:
+    except dbm.IntegrityError:
         flash("You already supported this complaint.", "info")
         return redirect(url_for("track", id=cid))
     count = c["support_count"] + 1
@@ -944,7 +967,7 @@ def admin_user_new():
              department if role == "officer" else None, services.now_str()))
         dbm.get_db().commit()
         flash(f"{role.title()} account created for {name}.", "success")
-    except sqlite3.IntegrityError:
+    except dbm.IntegrityError:
         flash("Email already registered.", "danger")
     return redirect(url_for("admin_users"))
 

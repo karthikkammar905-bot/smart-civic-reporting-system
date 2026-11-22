@@ -225,6 +225,10 @@ def hotspots(db, scope=("", []), min_count=3):
 
 def analytics(db, scope=("", [])):
     s = scope
+    if getattr(db, "is_pg", False):
+        hours_sql = "CAST(ROUND(CAST(AVG(EXTRACT(EPOCH FROM (CAST(resolved_at AS TIMESTAMP) - CAST(created_at AS TIMESTAMP))) / 3600) AS NUMERIC), 1) AS DOUBLE PRECISION)"
+    else:
+        hours_sql = "CAST(ROUND(CAST(AVG((julianday(resolved_at) - julianday(created_at)) * 24) AS NUMERIC), 1) AS DOUBLE PRECISION)"
     total = db.execute(f"SELECT COUNT(*) FROM complaints c WHERE 1=1 {s[0]}", s[1]).fetchone()[0]
     days = [(datetime.now() - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(13, -1, -1)]
     created = {r["d"]: r["n"] for r in db.execute(
@@ -234,19 +238,19 @@ def analytics(db, scope=("", [])):
         f"WHERE resolved_at IS NOT NULL {s[0]} GROUP BY d", s[1])}
     resolution = [dict(r) for r in db.execute(
         f"""SELECT department label,
-                   ROUND(AVG((julianday(resolved_at) - julianday(created_at)) * 24), 1) hours,
+                   {hours_sql} hours,
                    COUNT(*) n
             FROM complaints c WHERE resolved_at IS NOT NULL {s[0]} GROUP BY department""", s[1])]
     dept_stats = [dict(r) for r in db.execute(
         f"""SELECT department label, COUNT(*) total,
-                   SUM(status='Resolved') resolved,
-                   SUM(status IN ('Pending','Verified','In Progress')) open,
-                   ROUND(AVG(feedback_rating), 1) rating
+                   SUM(CASE WHEN status='Resolved' THEN 1 ELSE 0 END) resolved,
+                   SUM(CASE WHEN status IN ('Pending','Verified','In Progress') THEN 1 ELSE 0 END) open,
+                   CAST(ROUND(CAST(AVG(feedback_rating) AS NUMERIC), 1) AS DOUBLE PRECISION) rating
             FROM complaints c WHERE 1=1 {s[0]} GROUP BY department ORDER BY total DESC""", s[1])]
     agree = db.execute(
-        f"""SELECT COUNT(*) n, SUM(ai_category = category) ok FROM complaints c
+        f"""SELECT COUNT(*) n, SUM(CASE WHEN ai_category = category THEN 1 ELSE 0 END) ok FROM complaints c
             WHERE ai_category IS NOT NULL {s[0]}""", s[1]).fetchone()
-    rating = db.execute(f"SELECT ROUND(AVG(feedback_rating),1) FROM complaints c "
+    rating = db.execute(f"SELECT CAST(ROUND(CAST(AVG(feedback_rating) AS NUMERIC),1) AS DOUBLE PRECISION) FROM complaints c "
                         f"WHERE feedback_rating IS NOT NULL {s[0]}", s[1]).fetchone()[0]
     return {
         "total": total,
@@ -272,5 +276,5 @@ def analytics(db, scope=("", [])):
         "repeat_places": [dict(r) for r in db.execute(
             f"""SELECT location label, COUNT(*) n FROM complaints c
                 WHERE status IN ('Pending','Verified','In Progress') {s[0]}
-                GROUP BY lower(location) HAVING n >= 2 ORDER BY n DESC LIMIT 6""", s[1])],
+                GROUP BY lower(location) HAVING COUNT(*) >= 2 ORDER BY n DESC LIMIT 6""", s[1])],
     }

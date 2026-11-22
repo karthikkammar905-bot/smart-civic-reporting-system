@@ -69,3 +69,10 @@ def load_secret_key():
     with open(path, "w") as fh:
         fh.write(key)
     return key
+
+
+# ---- Hosting (set these on Render; leave empty on your laptop to use SQLite and local photos)
+DATABASE_URL = os.environ.get("DATABASE_URL", "")           # Supabase PostgreSQL connection string
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")  # e.g. https://xxxx.supabase.co
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "")           # service_role key (keep secret)
+SUPABASE_BUCKET = os.environ.get("SUPABASE_BUCKET", "complaint-photos")

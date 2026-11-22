@@ -14,7 +14,7 @@
     </div></div>
     <h2>{{ c.title }}</h2>
     {{ stepper(c) }}
-    {% if c.image %}<img class="photo" src="{{ url_for('static', filename='uploads/' + c.image) }}" alt="Photo of the problem">{% endif %}
+    {% if c.image %}<img class="photo" src="{{ c.image if c.image.startswith('http') else url_for('static', filename='uploads/' + c.image) }}" alt="Photo of the problem">{% endif %}
     <p>{{ c.description }}</p>
     <dl class="facts">
       <dt>{{ _("Category") }}</dt>

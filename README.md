@@ -70,6 +70,8 @@ python -m unittest discover -s tests -v
 | `SMS_SIMULATOR` | `0` hides the SMS simulator page |
 | `SMS_WEBHOOK_TOKEN` | If set, the SMS gateway webhook must send this token |
 | `FLASK_DEBUG` | `1` for development auto-reload |
+| `DATABASE_URL` | Supabase PostgreSQL connection string. Leave empty to use the local SQLite file |
+| `SUPABASE_URL`, `SUPABASE_KEY`, `SUPABASE_BUCKET` | Photo storage in Supabase (only needed on Render). Bucket defaults to `complaint-photos` |
 | `HOST` | `0.0.0.0` lets other devices on your Wi-Fi open the site |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | Send real password-reset emails (e.g. Gmail with an App Password). If `SMTP_HOST` is not set, reset codes are printed in the terminal (demo mode) |
 

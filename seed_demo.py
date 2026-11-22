@@ -55,10 +55,8 @@ def main():
     random.seed(7)
     if "--reset" in sys.argv:
         conn = dbm.connect()
-        for t in ("sms_log", "notifications", "supporters", "status_log", "password_resets", "complaint_comments", "complaints", "users"):
-            conn.execute(f"DELETE FROM {t}")
-        conn.execute("DELETE FROM sqlite_sequence")
-        conn.commit(); conn.close()
+        dbm.wipe(conn)
+        conn.close()
     dbm.init_db()
     db = dbm.connect()
     if db.execute("SELECT COUNT(*) FROM complaints").fetchone()[0]:

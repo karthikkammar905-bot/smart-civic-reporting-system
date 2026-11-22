@@ -32,10 +32,7 @@ POTHOLE = "Big pothole on the main road near the bus stand, bikes are falling an
 
 def reset_db():
     conn = dbm.connect()
-    for table in ("sms_log", "notifications", "supporters", "status_log", "password_resets", "complaint_comments", "complaints", "users"):
-        conn.execute(f"DELETE FROM {table}")
-    conn.execute("DELETE FROM sqlite_sequence")
-    conn.commit()
+    dbm.wipe(conn)
     conn.close()
     dbm.init_db()
     appmod.retrain()
@@ -601,6 +598,31 @@ class CitizenUpdatesTests(unittest.TestCase):
         self.assertEqual(self.citizen.get("/static/manifest.webmanifest").status_code, 200)
         self.assertEqual(self.citizen.get("/sw.js").status_code, 200)
         self.assertEqual(self.citizen.get("/static/icons/icon-192.png").status_code, 200)
+
+
+class DialectTests(unittest.TestCase):
+    """The SQL translation used when running on Supabase/PostgreSQL (no database needed)."""
+
+    def test_insert_returns_id_except_supporters(self):
+        import dbcompat
+        self.assertTrue(dbcompat.translate("INSERT INTO complaints (title) VALUES (?)")[1])
+        self.assertFalse(dbcompat.translate("INSERT INTO supporters (complaint_id, user_id) VALUES (?,?)")[1])
+
+    def test_insert_or_ignore_becomes_on_conflict(self):
+        import dbcompat
+        sql, _ = dbcompat.translate("INSERT OR IGNORE INTO supporters (complaint_id, user_id, created_at) VALUES (?,?,?)")
+        self.assertEqual(sql, "INSERT INTO supporters (complaint_id, user_id, created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING")
+
+    def test_like_becomes_ilike(self):
+        import dbcompat
+        self.assertEqual(dbcompat.translate("SELECT 1 FROM complaints WHERE title LIKE ?")[0],
+                         "SELECT 1 FROM complaints WHERE title ILIKE ?")
+
+    def test_analytics_runs_on_sqlite(self):
+        conn = dbm.connect(":memory:")
+        dbm.SCHEMA and conn.executescript(dbm.SCHEMA)
+        services.analytics(conn, ("", []))
+        conn.close()
 
 
 if __name__ == "__main__":
