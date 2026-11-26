@@ -274,7 +274,7 @@ def analytics(db, scope=("", [])):
         "ai_agreement": (round(agree["ok"] / agree["n"] * 100) if agree["n"] else None),
         "hotspots": hotspots(db, s),
         "repeat_places": [dict(r) for r in db.execute(
-            f"""SELECT location label, COUNT(*) n FROM complaints c
+            f"""SELECT MIN(location) label, COUNT(*) n FROM complaints c
                 WHERE status IN ('Pending','Verified','In Progress') {s[0]}
                 GROUP BY lower(location) HAVING COUNT(*) >= 2 ORDER BY n DESC LIMIT 6""", s[1])],
     }
